@@ -1,0 +1,40 @@
+name: Update player photos and publish
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Resolve player photos
+        env:
+          LOCAL_PLAYER_PHOTOS: ${{ vars.LOCAL_PLAYER_PHOTOS }}
+        run: |
+          if [ "$LOCAL_PLAYER_PHOTOS" = "true" ]; then
+            python3 update_photos.py --local
+          else
+            python3 update_photos.py
+          fi
+      - name: Prepare site
+        run: |
+          mkdir -p public
+          cp index.html photos.json public/
+          if [ -d player-photos ]; then cp -r player-photos public/; fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - uses: actions/deploy-pages@v4
+        id: deployment
